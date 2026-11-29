@@ -3,6 +3,7 @@ import { drivers as localDrivers } from "@/data/drivers";
 import { getTeam } from "@/data/teams";
 import { CHUNK_MS, type ControlRow, type LapRow, type LiveBase, type LiveChunk, type LiveSessionInfo, type PitRow, type PositionRow, type SessionListItem, type StintRow, type WeatherRow } from "./live-types";
 import { openf1, OpenF1Error } from "./openf1-client";
+import { readStored, writeStored, writeStoredIfChanged } from "./store";
 
 type ApiSession = { session_key: number; session_name: string; session_type: string; date_start: string; date_end: string; country_name: string; circuit_short_name: string; year: number };
 type ApiDriver = { driver_number: number; name_acronym: string; full_name: string; broadcast_name: string; team_name: string | null; team_colour: string | null };
@@ -32,10 +33,32 @@ function info(s: ApiSession): LiveSessionInfo {
 /** Margen para considerar cerrada una sesión: los datos se completan unos minutos después. */
 const SETTLE = 30 * 60_000;
 
-async function loadSessionList(year: number): Promise<SessionListItem[]> {
-  const list = await openf1<ApiSession[]>(`/sessions?year=${year}`);
+const closed = (s: LiveSessionInfo) => s.end + SETTLE < Date.now();
+
+// Lo de sesiones terminadas se guarda en disco (lib/store.ts): durante una sesión en
+// vivo OpenF1 bloquea el acceso gratuito a todo y así se siguen viendo las anteriores.
+const listName = (year: number) => `sesiones-${year}`;
+
+function toList(all: LiveSessionInfo[]): SessionListItem[] {
   const now = Date.now();
-  return list.map(info).filter((s) => s.start < now).map((s) => ({ ...s, finished: s.end + SETTLE < now })).sort((a, b) => b.start - a.start);
+  return all.filter((s) => s.start < now).map((s) => ({ ...s, finished: closed(s) })).sort((a, b) => b.start - a.start);
+}
+
+async function loadSessionList(year: number): Promise<SessionListItem[]> {
+  const all = (await openf1<ApiSession[]>(`/sessions?year=${year}`)).map(info);
+  await writeStoredIfChanged(listName(year), all);
+  return toList(all);
+}
+
+/** Lee lo guardado si la sesión ya cerró; si no, lo baja y lo guarda cuando cierra. */
+async function kept<T>(s: LiveSessionInfo, name: string, load: () => Promise<T>): Promise<T> {
+  if (closed(s)) {
+    const saved = await readStored<T>(name);
+    if (saved) return saved;
+  }
+  const r = await load();
+  if (closed(s)) await writeStored(name, r);
+  return r;
 }
 
 /** Cache larga si la sesión ya cerró; corta si está en curso (modo en vivo). */
@@ -60,17 +83,34 @@ export async function getSessionList(year: number): Promise<SessionListItem[] | 
     cacheLife("minutes");
     return r;
   } catch (e) {
-    return failure(e);
+    const saved = await readStored<LiveSessionInfo[]>(listName(year));
+    if (!saved) return failure(e);
+    cacheLife("seconds"); // se reintenta OpenF1 pronto
+    return toList(saved);
   }
 }
 
 export async function getSessionInfo(key: number): Promise<LiveSessionInfo | null | LiveFailure> {
   "use cache";
+  const name = `sesion-${key}`;
+  const saved = await readStored<LiveSessionInfo>(name);
+  if (saved && closed(saved)) {
+    cacheLife("hours");
+    return saved;
+  }
   try {
     const [session] = await openf1<ApiSession[]>(`/sessions?session_key=${key}`);
     cacheLife("hours");
-    return session ? info(session) : null;
+    if (!session) return null;
+    const s = info(session);
+    await writeStored(name, s);
+    return s;
   } catch (e) {
+    const fromList = (await readStored<LiveSessionInfo[]>(listName(new Date().getUTCFullYear())))?.find((s) => s.key === key);
+    if (fromList && closed(fromList)) {
+      cacheLife("hours");
+      return fromList;
+    }
     return failure(e);
   }
 }
@@ -78,7 +118,7 @@ export async function getSessionInfo(key: number): Promise<LiveSessionInfo | nul
 export async function getLiveBase(s: LiveSessionInfo): Promise<LiveBase | LiveFailure> {
   "use cache";
   try {
-    const r = await loadLiveBase(s);
+    const r = await kept(s, `base-${s.key}`, () => loadLiveBase(s));
     lifetime(s.end);
     return r;
   } catch (e) {
@@ -89,7 +129,7 @@ export async function getLiveBase(s: LiveSessionInfo): Promise<LiveBase | LiveFa
 export async function getLiveChunk(s: LiveSessionInfo, index: number): Promise<LiveChunk | LiveFailure> {
   "use cache";
   try {
-    const r = await loadLiveChunk(s, index);
+    const r = await kept(s, `tramo-${s.key}-${index}`, () => loadLiveChunk(s, index));
     lifetime(Math.min(s.end, r.to));
     return r;
   } catch (e) {

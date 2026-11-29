@@ -2,6 +2,7 @@ import { cacheLife } from "next/cache";
 import { drivers } from "@/data/drivers";
 import { getTeam } from "@/data/teams";
 import { openf1OrNull as get } from "./openf1-client";
+import { readStored, writeStored } from "./store";
 
 // Mejor vuelta por sesión para la tarjeta de la próxima carrera (cliente en openf1-client.ts).
 const HOUR = 3_600_000;
@@ -46,33 +47,50 @@ async function best(session: ApiSession): Promise<SessionBest | null | undefined
   return { time: lapTime(seconds), driver: api ? title(api.full_name) : `#${number}`, slug: null, team: api?.team_name ?? "", color: api?.team_colour ? `#${api.team_colour}` : "#a3aab6" };
 }
 
+/** Margen tras el final de una sesión para dar su resultado por definitivo y guardarlo. */
+const SETTLE = 20 * 60_000;
+
 /**
  * Mejores vueltas de las sesiones ya terminadas de un fin de semana.
  * `sessions` son las del calendario local; se cruzan con OpenF1 por horario.
+ * Los resultados definitivos quedan guardados en disco (lib/store.ts): durante una
+ * sesión en vivo OpenF1 bloquea el acceso gratuito y sin eso no se verían.
  */
 export async function getSessionBests(sessions: { at: string }[]): Promise<SessionBests> {
   "use cache";
   const now = Date.now();
   const first = Date.parse(sessions[0].at), last = Date.parse(sessions.at(-1)!.at);
   const day = (t: number) => new Date(t).toISOString().slice(0, 10);
+  const name = `mejores-${sessions[0].at}`;
+  const saved = (await readStored<SessionBests>(name)) ?? {};
   const out: SessionBests = {};
-  let complete = true;
+  let complete = true, changed = false;
 
   if (now > first) {
-    const list = await get<ApiSession[]>(`/sessions?date_start>=${day(first - 24 * HOUR)}&date_start<=${day(last + 24 * HOUR)}`);
-    if (!list) complete = false;
+    let list: ApiSession[] | null | undefined; // se pide solo si falta algo
     for (const s of sessions) {
       const at = Date.parse(s.at);
+      if (at > now) continue;
+      if (s.at in saved) {
+        out[s.at] = saved[s.at];
+        continue;
+      }
+      if (list === undefined) list = await get<ApiSession[]>(`/sessions?date_start>=${day(first - 24 * HOUR)}&date_start<=${day(last + 24 * HOUR)}`);
       const match = list?.find((x) => Math.abs(Date.parse(x.date_start) - at) < 2 * HOUR);
       if (!match || Date.parse(match.date_end) > now) {
-        if (at < now) complete = false; // en curso o recién terminada
+        complete = false; // en curso, recién terminada o sin acceso a OpenF1
         continue;
       }
       const b = await best(match);
       if (b === undefined) complete = false;
       out[s.at] = b ?? null;
+      if (b !== undefined && Date.parse(match.date_end) + SETTLE < now) {
+        saved[s.at] = b;
+        changed = true;
+      }
     }
   }
+  if (changed) await writeStored(name, saved);
   // Con sesiones pendientes de publicar, se vuelve a consultar en minutos.
   if (complete && now > last + 3 * HOUR) cacheLife("days");
   else cacheLife("minutes");
