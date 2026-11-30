@@ -4,14 +4,16 @@ import { useEffect, useState } from "react";
 
 const SEEN = "visita-contada";
 
-/** Cantidad de visitas: suma una por sesión del navegador. No muestra nada si el contador no está configurado. */
+/** Cantidad de visitas: suma una por navegador por día (fecha local). No muestra nada si el contador no está configurado. */
 export function VisitCounter() {
   const [visits, setVisits] = useState<number | null>(null);
 
   useEffect(() => {
+    const now = new Date();
+    const today = `${now.getFullYear()}-${now.getMonth() + 1}-${now.getDate()}`;
     let counted = false;
     try {
-      counted = sessionStorage.getItem(SEEN) === "1";
+      counted = localStorage.getItem(SEEN) === today;
     } catch {}
     fetch("/api/visitas", { method: counted ? "GET" : "POST" })
       .then((r) => (r.ok ? r.json() : null))
@@ -19,7 +21,7 @@ export function VisitCounter() {
         if (typeof d?.visits !== "number") return;
         setVisits(d.visits);
         try {
-          sessionStorage.setItem(SEEN, "1");
+          localStorage.setItem(SEEN, today);
         } catch {}
       })
       .catch(() => {});

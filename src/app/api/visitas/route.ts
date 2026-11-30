@@ -24,5 +24,5 @@ async function respond(work: (r: Redis) => Promise<number | null>) {
 /** Cantidad actual. */
 export const GET = () => respond((r) => r.get<number>(KEY));
 
-/** Suma una visita (el cliente la manda una vez por sesión del navegador). */
+/** Suma una visita (el cliente la manda una vez por navegador por día). */
 export const POST = () => respond((r) => r.incr(KEY));
