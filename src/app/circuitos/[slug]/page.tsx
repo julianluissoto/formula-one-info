@@ -7,7 +7,7 @@ import { RaceTyres } from "@/components/tyres";
 import { Facts, Notice, Section, formatDate } from "@/components/ui";
 import { circuits, getCircuit } from "@/data/circuits";
 import { drivers } from "@/data/drivers";
-import { getRound } from "@/data/season";
+import { getSeason } from "@/lib/season";
 
 export const generateStaticParams = () => circuits.map(({ slug }) => ({ slug }));
 
@@ -21,7 +21,7 @@ export default async function Page(props: PageProps<"/circuitos/[slug]">) {
   const c = getCircuit((await props.params).slug);
   if (!c) notFound();
   const [time, holder, year] = c.record;
-  const round = getRound(c.round);
+  const round = (await getSeason()).find((r) => r.round === c.round);
   const driver = drivers.find((x) => x.name === holder);
 
   return (

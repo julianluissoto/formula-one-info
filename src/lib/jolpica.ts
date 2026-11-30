@@ -14,7 +14,7 @@ type RaceResult = { Driver: ApiDriver; Constructor: ApiConstructor };
 export type Standings = { season: number; round: number; drivers: DriverStanding[]; constructors: ConstructorStanding[] };
 export type LastRace = { round: number; date: string; results: RaceResult[] };
 
-async function get<T>(path: string): Promise<T | null> {
+export async function get<T>(path: string): Promise<T | null> {
   try {
     return await throttled(async () => {
       const res = await fetch(`${BASE}${path}?limit=100`, { headers: HEADERS, signal: AbortSignal.timeout(10_000) });

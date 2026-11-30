@@ -2,12 +2,15 @@ import type { Metadata } from "next";
 import { PointsChart } from "@/components/points-chart";
 import { DriverLink } from "@/components/results";
 import { Section, Table, td, tdNum, th, thNum } from "@/components/ui";
-import { played, pointsByRound, roundLabels, seasonYear } from "@/data/season";
+import { playedOf, pointsByRound, roundLabelsOf, seasonYear } from "@/data/season";
+import { getSeason } from "@/lib/season";
 
 export const metadata: Metadata = { title: "Campeonato" };
 
-export default function Page() {
-  const lines = pointsByRound();
+export default async function Page() {
+  const played = playedOf(await getSeason());
+  const lines = pointsByRound(played);
+  const roundLabels = roundLabelsOf(played);
   return (
     <>
       <h1 className="text-5xl font-semibold tracking-tight">Campeonato {seasonYear}</h1>

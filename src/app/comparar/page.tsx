@@ -2,13 +2,15 @@ import type { Metadata } from "next";
 import { Compare, type CompareDriver } from "@/components/compare";
 import { hasPhoto } from "@/components/driver-photo";
 import { drivers } from "@/data/drivers";
-import { played, pointsByRound } from "@/data/season";
+import { playedOf, pointsByRound } from "@/data/season";
 import { getTeam } from "@/data/teams";
+import { getSeason } from "@/lib/season";
 
 export const metadata: Metadata = { title: "Comparar pilotos" };
 
-export default function Page() {
-  const list: CompareDriver[] = pointsByRound().flatMap(({ id }) => {
+export default async function Page() {
+  const played = playedOf(await getSeason());
+  const list: CompareDriver[] = pointsByRound(played).flatMap(({ id }) => {
     const d = drivers.find((x) => x.jolpicaId === id);
     if (!d) return [];
     const team = getTeam(d.teams[0])!;
