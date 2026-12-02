@@ -13,6 +13,7 @@ import { Suspense } from "react";
 import { RaceStrip } from "@/components/race-strip";
 import { VisitCounter } from "@/components/visit-counter";
 import { ServiceWorkerRegister } from "@/components/sw-register";
+import { installCapture } from "@/lib/install-capture";
 import { upcomingRaces } from "@/data/upcoming";
 import "./globals.css";
 
@@ -29,6 +30,7 @@ export default function RootLayout({ children }: LayoutProps<"/">) {
   return (
     <html lang="es-AR" className={`${GeistMono.variable} antialiased`}>
       <body className="flex min-h-screen flex-col font-sans">
+        <script dangerouslySetInnerHTML={{ __html: installCapture }} />
         <header className="sticky top-0 z-30 bg-asphalt">
           <div className="stripes relative border-b border-line">
           <nav aria-label="Principal" className="mx-auto flex min-h-15 max-w-6xl items-center justify-between gap-x-6 px-5">
