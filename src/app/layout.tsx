@@ -1,4 +1,4 @@
-import type { Metadata } from "next";
+import type { Metadata, Viewport } from "next";
 import { GeistMono } from "geist/font/mono";
 import "@fontsource-variable/archivo/wdth.css";
 import "@fontsource/titillium-web/latin-400.css";
@@ -6,24 +6,31 @@ import "@fontsource/titillium-web/latin-600.css";
 import "@fontsource/titillium-web/latin-700.css";
 import Image from "next/image";
 import logo from "../../public/logo.png";
-import { author } from "@/data/site";
+import { author, siteDescription, siteName } from "@/data/site";
 import { Nav } from "@/components/nav";
 import Link from "next/link";
 import { Suspense } from "react";
 import { RaceStrip } from "@/components/race-strip";
 import { VisitCounter } from "@/components/visit-counter";
+import { ServiceWorkerRegister } from "@/components/sw-register";
+import { installCapture } from "@/lib/install-capture";
 import { upcomingRaces } from "@/data/upcoming";
 import "./globals.css";
 
 export const metadata: Metadata = {
-  title: { default: "F1 Info 2026", template: "%s | F1 Info" },
-  description: "Escuderías, pilotos, circuitos y resultados de la Fórmula 1 2026.",
+  title: { default: `${siteName} 2026`, template: `%s | ${siteName}` },
+  applicationName: siteName,
+  appleWebApp: { capable: true, title: siteName, statusBarStyle: "black" },
+  description: siteDescription,
 };
+
+export const viewport: Viewport = { themeColor: "#15151e", colorScheme: "dark" };
 
 export default function RootLayout({ children }: LayoutProps<"/">) {
   return (
     <html lang="es-AR" className={`${GeistMono.variable} antialiased`}>
       <body className="flex min-h-screen flex-col font-sans">
+        <script dangerouslySetInnerHTML={{ __html: installCapture }} />
         <header className="sticky top-0 z-30 bg-asphalt">
           <div className="stripes relative border-b border-line">
           <nav aria-label="Principal" className="mx-auto flex min-h-15 max-w-6xl items-center justify-between gap-x-6 px-5">
@@ -45,9 +52,10 @@ export default function RootLayout({ children }: LayoutProps<"/">) {
             <span className="text-sm text-muted"><VisitCounter /></span>
           </div>
           <p className="mx-auto max-w-6xl px-5 py-6 text-sm text-muted">
-            Sitio personal, sin relación con Formula 1 ni la FIA. Resultados: <a className="underline" href="https://github.com/jolpica/jolpica-f1">Jolpica-F1</a> (CC BY-NC-SA 4.0). Trayectorias: <a className="underline" href="https://en.wikipedia.org/wiki/2026_Formula_One_World_Championship">Wikipedia</a> (CC BY-SA 4.0). Fotos: <Link className="underline" href="/creditos">créditos</Link>. Trazados: <a className="underline" href="https://github.com/bacinger/f1-circuits">f1-circuits</a> (MIT). Los logos son marcas de sus dueños.
+            Sitio personal, sin relación con Formula 1 ni la FIA. Resultados: <a className="underline" href="https://github.com/jolpica/jolpica-f1">Jolpica-F1</a> (CC BY-NC-SA 4.0). Trayectorias: <a className="underline" href="https://en.wikipedia.org/wiki/2026_Formula_One_World_Championship">Wikipedia</a> (CC BY-SA 4.0). Fotos: <Link className="underline" href="/creditos">créditos</Link>. Trazados: <a className="underline" href="https://github.com/bacinger/f1-circuits">f1-circuits</a> (MIT). Los logos son marcas de sus dueños. <Link className="underline" href="/privacidad">Privacidad</Link>.
           </p>
         </footer>
+        <ServiceWorkerRegister />
       </body>
     </html>
   );
