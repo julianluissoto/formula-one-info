@@ -1,6 +1,7 @@
 import { ImageResponse } from "next/og";
+import { siteName } from "@/data/site";
 
-export const alt = "F1 Info 2026";
+export const alt = `${siteName} 2026`;
 export const size = { width: 1200, height: 630 };
 export const contentType = "image/png";
 
@@ -16,7 +17,7 @@ export default function Image() {
             <path d="M50 88C34 70 64 62 50 42" stroke="#f1f2f4" strokeWidth="11" />
             <circle cx="50" cy="15" r="10" fill="#e10600" />
           </svg>
-          F1 Info 2026</div>
+          {siteName} 2026</div>
         <div style={{ fontSize: 40, color: "#a3aab6", marginTop: 20 }}>Escuderías, pilotos, circuitos y resultados</div>
       </div>
       <div style={{ display: "flex", gap: 14 }}>{colors.map((c) => <div key={c} style={{ width: 80, height: 120, borderTop: `10px solid ${c}`, background: "#20202b" }} />)}</div>
